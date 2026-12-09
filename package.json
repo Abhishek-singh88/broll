@@ -1,0 +1,35 @@
+{
+  "name": "broll",
+  "version": "0.1.0",
+  "description": "Zero-config Node.js CLI tool that turns declarative YAML scripts into crisp, compressed .gif and .mp4 product demos",
+  "type": "module",
+  "bin": {
+    "broll": "./bin/cli.js"
+  },
+  "main": "./src/index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "cli",
+    "demo",
+    "gif",
+    "mp4",
+    "playwright",
+    "ffmpeg",
+    "screencast",
+    "documentation"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "commander": "^13.1.0",
+    "ffmpeg-static": "^5.2.0",
+    "ora": "^8.2.0",
+    "picocolors": "^1.1.1",
+    "playwright": "^1.51.1",
+    "yaml": "^2.7.0"
+  }
+}
