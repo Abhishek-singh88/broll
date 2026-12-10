@@ -31,7 +31,7 @@ program
       const rel = path.relative(process.cwd(), createdPath);
       const displayPath = rel && !rel.startsWith('..') ? rel : createdPath;
       console.log(`${pc.green('✔')} Created ${pc.cyan(displayPath)}`);
-      console.log(`Run ${pc.bold(`npx broll ${options.file}`)} to record your demo.`);
+      console.log(`Run ${pc.bold(`npx broll-cli ${options.file}`)} to record your demo.`);
     } catch (err) {
       console.error(`${pc.red('✖')} ${err.message}`);
       process.exitCode = 1;

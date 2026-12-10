@@ -1,12 +1,12 @@
 # broll
 
-Zero-config Node.js CLI tool that turns declarative YAML scripts into crisp, compressed `.gif` and `.mp4` product demos for GitHub READMEs, documentation, and social posts.
+Zero-config CLI tool that turns declarative YAML scripts into crisp, compressed `.gif` and `.mp4` product demos for GitHub READMEs, documentation, and social posts.
 
 ![broll demo](./assets/demo.gif)
 
 ## Features
 
-- **Zero-Config UX**: Run `npx broll demo.yaml` with minimal setup—Playwright and `ffmpeg-static` are bundled.
+- **Zero-Config UX**: Run `npx broll-cli demo.yaml` with minimal setup—`playwright-core` and `ffmpeg-static` are bundled.
 - **100% Local Execution**: No external API keys or cloud services required.
 - **Studio Polish by Default**:
   - Hides browser chrome and injects a smooth gliding SVG pointer with expanding click ripples.
@@ -17,9 +17,9 @@ Zero-config Node.js CLI tool that turns declarative YAML scripts into crisp, com
 ## Installation
 
 ```bash
-npm install -g broll
+npm install -g broll-cli
 # or use directly with npx
-npx broll init
+npx broll-cli init
 ```
 
 If Google Chrome or Microsoft Edge is already installed on your system, `broll` detects and uses it automatically with zero extra browser downloads (you only need Playwright's ~2 MB video helper once):
@@ -121,7 +121,7 @@ Serve the sample interactive showcase app and record `examples/demo.yaml`:
 ```bash
 npx serve examples -p 4173
 # In another terminal:
-npx broll examples/demo.yaml
+npx broll-cli examples/demo.yaml
 ```
 
 ## License
