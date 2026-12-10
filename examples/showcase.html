@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>broll — Declarative Product Demos</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #111827;
+      --panel-2: #161f33;
+      --border: #253047;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      backdrop-filter: blur(10px);
+      background: rgba(11, 15, 25, 0.85);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: #93c5fd;
+      background: var(--accent-soft);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    nav {
+      display: flex;
+      gap: 20px;
+      align-items: center;
+    }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    nav a:hover, nav a.active {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.06);
+    }
+    main {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 56px 24px 120px;
+    }
+    .hero {
+      text-align: center;
+      margin-bottom: 44px;
+    }
+    h1 {
+      font-size: 46px;
+      line-height: 1.1;
+      margin: 0 0 16px;
+      letter-spacing: -0.03em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 18px;
+      max-width: 640px;
+      margin: 0 auto 28px;
+    }
+    .search-box {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 8px;
+      border-radius: 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    }
+    .search-box input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 15px;
+      padding: 8px 12px;
+      outline: none;
+    }
+    .btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn:hover { background: #2563eb; }
+    .btn:active { transform: scale(0.97); }
+    .btn-secondary {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: #1f2b45; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      margin-top: 32px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .card.highlight {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .snippet-section {
+      margin-top: 64px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .snippet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-2);
+      font-size: 13px;
+      color: var(--muted);
+    }
+    pre {
+      margin: 0;
+      padding: 22px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13.5px;
+      color: #e5e7eb;
+      overflow-x: auto;
+    }
+    .status-banner {
+      margin-top: 16px;
+      font-size: 14px;
+      color: #93c5fd;
+      min-height: 22px;
+    }
+    .copied {
+      background: var(--green) !important;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>broll</span>
+      <span class="badge">v0.1.0</span>
+    </div>
+    <nav>
+      <a href="#features" class="docs">Features</a>
+      <a href="#snippet" class="docs">CLI</a>
+      <a href="https://github.com" class="docs">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Turn YAML scripts into crisp product demos.</h1>
+      <p class="subtitle">
+        Zero-config Playwright + FFmpeg pipeline that records smooth cursor glides,
+        click ripples, and palette-optimized GIFs under 10 MB.
+      </p>
+
+      <form class="search-box" id="search-form">
+        <input
+          type="text"
+          name="search"
+          placeholder="Search actions (click, type, scroll, gif)..."
+          autocomplete="off"
+        />
+        <button class="btn" type="submit">Filter</button>
+      </form>
+      <div class="status-banner" id="search-status"></div>
+    </section>
+
+    <section id="features" class="cards">
+      <div class="card" data-topic="cursor ripple pointer">
+        <h3>Gliding Cursor</h3>
+        <p>Interpolated mouse paths and click ripples injected directly into the page.</p>
+      </div>
+      <div class="card" data-topic="gif palettegen compression ffmpeg">
+        <h3>Palette-Tuned GIFs</h3>
+        <p>Two-pass Lanczos + Bayer dithering keeps UI text razor sharp under 10 MB.</p>
+      </div>
+      <div class="card" data-topic="trim blank frames zero config">
+        <h3>Zero-Config Trimming</h3>
+        <p>Slices away blank startup frames automatically before actions begin.</p>
+      </div>
+    </section>
+
+    <section id="snippet" class="snippet-section">
+      <div class="snippet-header">
+        <span>demo.yaml</span>
+        <button class="btn btn-secondary" id="copy-btn" type="button">Copy Snippet</button>
+      </div>
+      <pre>url: "http://localhost:3000"
+output: "./assets/demo.gif"
+fps: 15
+cursor: true
+steps:
+  - hover: "nav a.docs"
+  - click: "input[name='search']"
+  - type:
+      text: "gif compression"
+      delay: 50
+  - press: "Enter"
+  - scroll:
+      y: 320
+      duration: 500
+  - click: "button:has-text('Copy Snippet')"</pre>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById('search-form');
+    const input = form.querySelector('input[name="search"]');
+    const status = document.getElementById('search-status');
+    const cards = [...document.querySelectorAll('.card')];
+    const copyBtn = document.getElementById('copy-btn');
+
+    function filterCards() {
+      const q = input.value.trim().toLowerCase();
+      if (!q) {
+        cards.forEach((c) => c.classList.remove('highlight'));
+        status.textContent = '';
+        return;
+      }
+      let matches = 0;
+      cards.forEach((c) => {
+        const hay = (c.textContent + ' ' + c.dataset.topic).toLowerCase();
+        const hit = q.split(/\s+/).some((word) => hay.includes(word));
+        c.classList.toggle('highlight', hit);
+        if (hit) matches++;
+      });
+      status.textContent = `Showing ${matches} matching capability${matches === 1 ? '' : 'ies'} for "${q}"`;
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      filterCards();
+    });
+
+    copyBtn.addEventListener('click', () => {
+      copyBtn.textContent = 'Copied!';
+      copyBtn.classList.add('copied');
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy Snippet';
+        copyBtn.classList.remove('copied');
+      }, 1800);
+    });
+  </script>
+</body>
+</html>

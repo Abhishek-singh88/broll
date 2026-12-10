@@ -1,0 +1,33 @@
+# Target URL to record (serve examples/ locally on port 4173, e.g. `npx serve examples -p 4173`)
+url: "http://127.0.0.1:4173/showcase.html"
+
+# Output file path (.gif or .mp4). Overrides --out CLI flag if omitted.
+output: "../assets/demo.gif"
+
+# Recording settings
+viewport:
+  width: 1280
+  height: 720
+fps: 15
+cursor: true
+trim_start: true
+background: null
+
+# Sequential actions executed after initial page load
+steps:
+  - wait: 500
+  - hover: "nav a.docs"
+  - wait: 350
+  - click: "input[name='search']"
+  - type:
+      selector: "input[name='search']"
+      text: "gif palettegen"
+      delay: 55
+  - press: "Enter"
+  - wait: 800
+  - scroll:
+      y: 360
+      duration: 500
+  - wait: 300
+  - click: "button:has-text('Copy Snippet')"
+  - wait: 1000
