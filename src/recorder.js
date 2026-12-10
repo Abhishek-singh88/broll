@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { chromium } from 'playwright';
+import { chromium } from 'playwright-core';
 import { cursorInitScript } from './cursor.js';
 
 function getStepTargetDescription(step) {
@@ -120,29 +120,49 @@ async function executeStep(page, step, timeout) {
   }
 }
 
+async function launchBrowser(headless) {
+  const envExecutable = process.env.BROLL_CHROMIUM_PATH;
+  if (envExecutable) {
+    return chromium.launch({ headless, executablePath: envExecutable });
+  }
+
+  const attempts = [
+    { label: 'Playwright Chromium', options: { headless } },
+    { label: 'Google Chrome', options: { headless, channel: 'chrome' } },
+    { label: 'Microsoft Edge', options: { headless, channel: 'msedge' } },
+  ];
+
+  let lastErr;
+  for (const attempt of attempts) {
+    try {
+      return await chromium.launch(attempt.options);
+    } catch (err) {
+      lastErr = err;
+      const msg = err?.message || '';
+      const isMissingBrowser =
+        msg.includes("Executable doesn't exist") ||
+        msg.includes('not installed') ||
+        msg.includes('Chromium distribution') ||
+        msg.includes('ENOENT');
+      if (!isMissingBrowser) {
+        throw err;
+      }
+    }
+  }
+
+  const firstLine = (lastErr?.message || '').split('\n')[0];
+  throw new Error(
+    `No Chromium/Chrome browser found.\nInstall Google Chrome, or run "npx playwright-core install chromium" (or "npx playwright install chromium") and try again.\n(${firstLine})`
+  );
+}
+
 export async function recordDemo(config, { onProgress } = {}) {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'broll-'));
   let browser;
   let context;
 
   try {
-    try {
-      browser = await chromium.launch({
-        headless: !config.headed,
-      });
-    } catch (err) {
-      const msg = err?.message || '';
-      if (
-        msg.includes("Executable doesn't exist") ||
-        msg.includes('browserType.launch') ||
-        msg.includes('chromium')
-      ) {
-        throw new Error(
-          `Chromium binary not found for Playwright.\nRun "npx playwright install chromium" and try again.\nOriginal error: ${msg}`
-        );
-      }
-      throw err;
-    }
+    browser = await launchBrowser(!config.headed);
 
     const contextStartTime = Date.now();
     context = await browser.newContext({
@@ -157,7 +177,18 @@ export async function recordDemo(config, { onProgress } = {}) {
       await context.addInitScript(cursorInitScript);
     }
 
-    const page = await context.newPage();
+    let page;
+    try {
+      page = await context.newPage();
+    } catch (err) {
+      const msg = err?.message || '';
+      if (msg.includes('Video rendering requires ffmpeg binary')) {
+        throw new Error(
+          'Playwright video capture requires its ffmpeg helper (~2 MB).\nRun "npx playwright-core install ffmpeg" once and try again.'
+        );
+      }
+      throw err;
+    }
     page.setDefaultTimeout(config.timeout);
 
     if (onProgress) onProgress(`Loading ${config.url}`);

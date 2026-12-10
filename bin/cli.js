@@ -28,7 +28,9 @@ program
   .action(async (options) => {
     try {
       const createdPath = await initDemoConfig(process.cwd(), options.file);
-      console.log(`${pc.green('✔')} Created ${pc.cyan(path.relative(process.cwd(), createdPath) || options.file)}`);
+      const rel = path.relative(process.cwd(), createdPath);
+      const displayPath = rel && !rel.startsWith('..') ? rel : createdPath;
+      console.log(`${pc.green('✔')} Created ${pc.cyan(displayPath)}`);
       console.log(`Run ${pc.bold(`npx broll ${options.file}`)} to record your demo.`);
     } catch (err) {
       console.error(`${pc.red('✖')} ${err.message}`);
@@ -55,6 +57,8 @@ program
     }).start();
 
     try {
+      const cursorOverride =
+        program.getOptionValueSource('cursor') === 'cli' ? options.cursor : undefined;
       const result = await runBroll(
         configPath,
         {
@@ -62,7 +66,7 @@ program
           fps: options.fps,
           width: options.width,
           headed: options.headed,
-          cursor: options.cursor,
+          cursor: cursorOverride,
         },
         {
           onStep: (_stage, message) => {
@@ -72,9 +76,10 @@ program
       );
 
       const sizeText = `${result.sizeMB.toFixed(2)} MB`;
-      const relOutput = path.relative(process.cwd(), result.outputPath) || result.outputPath;
+      const rel = path.relative(process.cwd(), result.outputPath);
+      const displayOutput = rel && !rel.startsWith('..') ? rel : result.outputPath;
       spinner.succeed(
-        `Saved ${pc.cyan(relOutput)} ${pc.dim(`(${sizeText})`)}`
+        `Saved ${pc.cyan(displayOutput)} ${pc.dim(`(${sizeText})`)}`
       );
 
       if (result.exceedsGitHubLimit) {

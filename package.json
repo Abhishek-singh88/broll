@@ -7,6 +7,11 @@
     "broll": "./bin/cli.js"
   },
   "main": "./src/index.js",
+  "files": [
+    "bin",
+    "src",
+    "README.md"
+  ],
   "scripts": {
     "test": "node --test test/*.test.js"
   },
@@ -29,7 +34,7 @@
     "ffmpeg-static": "^5.2.0",
     "ora": "^8.2.0",
     "picocolors": "^1.1.1",
-    "playwright": "^1.51.1",
+    "playwright-core": "^1.65.2",
     "yaml": "^2.7.0"
   }
 }

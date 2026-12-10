@@ -19,10 +19,8 @@ background: null            # Optional hex color padding (e.g., "#111827") for s
 # Sequential actions executed after initial page load
 steps:
   - wait: 600               # Pause in milliseconds
-  - hover: "h1"             # Smoothly move cursor to selector
-  - wait: 400
-  - click: "a"              # Smoothly move cursor, trigger ripple, and click
-  - wait: 1000
+  - hover: "p"              # Smoothly move cursor to selector
+  - wait: 800
 `;
 
 export async function initDemoConfig(targetDir = process.cwd(), filename = 'demo.yaml') {
