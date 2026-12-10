@@ -90,7 +90,8 @@ export async function processVideo({
     args.push('-vf', vf, outputPath);
   } else if (format === 'mp4') {
     // Ensure even dimensions for libx264 + yuv420p
-    const filters = [`fps=${fps}`, `scale=${width}:-2:flags=lanczos`];
+    const evenWidth = width % 2 === 0 ? width : Math.max(2, width - 1);
+    const filters = [`fps=${fps}`, `scale=${evenWidth}:-2:flags=lanczos`];
     if (padFilter) {
       filters.push(padFilter);
     }
