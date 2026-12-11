@@ -7,7 +7,7 @@ import { Command } from 'commander';
 import ora from 'ora';
 import pc from 'picocolors';
 import { runBroll } from '../src/index.js';
-import { initDemoConfig } from '../src/init.js';
+import { detectProjectSetup, initDemoConfig } from '../src/init.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkg = JSON.parse(
@@ -27,10 +27,14 @@ program
   .option('-f, --file <name>', 'Config filename to create', 'demo.yaml')
   .action(async (options) => {
     try {
+      const setup = await detectProjectSetup(process.cwd());
       const createdPath = await initDemoConfig(process.cwd(), options.file);
       const rel = path.relative(process.cwd(), createdPath);
       const displayPath = rel && !rel.startsWith('..') ? rel : createdPath;
       console.log(`${pc.green('✔')} Created ${pc.cyan(displayPath)}`);
+      if (setup.summary) {
+        console.log(`${pc.dim('Detected')} ${setup.summary}`);
+      }
       console.log(`Run ${pc.bold(`npx broll-cli ${options.file}`)} to record your demo.`);
     } catch (err) {
       console.error(`${pc.red('✖')} ${err.message}`);
@@ -41,6 +45,9 @@ program
 program
   .argument('[config]', 'Path to YAML demo configuration file')
   .option('-o, --out <path>', 'Override output file path (.gif or .mp4)')
+  .option('-u, --url <url>', 'Override target URL (or local HTML file path)')
+  .option('--serve <dir>', 'Serve a static directory locally during recording')
+  .option('--server <cmd>', 'Start and stop a dev server command during recording')
   .option('--fps <number>', 'Override frame rate')
   .option('--width <number>', 'Override output width (maintains aspect ratio)')
   .option('--headed', 'Launch visible Chromium window for debugging selectors', false)
@@ -63,6 +70,9 @@ program
         configPath,
         {
           out: options.out,
+          url: options.url,
+          serve: options.serve,
+          server: options.server,
           fps: options.fps,
           width: options.width,
           headed: options.headed,

@@ -192,7 +192,17 @@ export async function recordDemo(config, { onProgress } = {}) {
     page.setDefaultTimeout(config.timeout);
 
     if (onProgress) onProgress(`Loading ${config.url}`);
-    await page.goto(config.url, { waitUntil: 'networkidle', timeout: 30000 });
+    try {
+      await page.goto(config.url, { waitUntil: 'networkidle', timeout: 30000 });
+    } catch (err) {
+      const msg = err?.message || '';
+      if (msg.includes('ERR_CONNECTION_REFUSED') || msg.includes('ERR_CONNECTION_RESET')) {
+        throw new Error(
+          `Could not connect to ${config.url}. Start your dev server first, or add \`server: "npm run dev"\` / \`serve: "./dist"\` to your YAML config.`
+        );
+      }
+      throw err;
+    }
     await page.waitForTimeout(250);
 
     const actionStartTime = Date.now();

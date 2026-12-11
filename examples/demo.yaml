@@ -1,5 +1,6 @@
-# Target URL to record (serve examples/ locally on port 4173, e.g. `npx serve examples -p 4173`)
-url: "http://127.0.0.1:4173/showcase.html"
+# Built-in static server: serves this folder automatically during recording
+serve: "."
+url: "/showcase.html"
 
 # Output file path (.gif or .mp4). Overrides --out CLI flag if omitted.
 output: "../assets/demo.gif"

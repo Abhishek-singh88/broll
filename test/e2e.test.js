@@ -28,7 +28,6 @@ async function hasBrowser() {
     await fs.access(chromium.executablePath());
     return true;
   } catch {
-    // Also check system Chrome / Edge
     for (const channel of ['chrome', 'msedge']) {
       try {
         const b = await chromium.launch({ headless: true, channel });
@@ -121,5 +120,85 @@ steps:
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('e2e: built-in static serve and managed server auto-start/stop', async (t) => {
+  if (!(await hasBrowser())) {
+    t.skip('No Chromium/Chrome browser available');
+    return;
+  }
+
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'broll-srv-'));
+  try {
+    // 1. Static serve mode
+    const distDir = path.join(tmpDir, 'dist');
+    await fs.mkdir(distDir);
+    await fs.writeFile(path.join(distDir, 'index.html'), HTML, 'utf8');
+
+    const staticYaml = path.join(tmpDir, 'static.yaml');
+    await fs.writeFile(
+      staticYaml,
+      `
+serve: "./dist"
+output: "./out/static.gif"
+viewport:
+  width: 640
+  height: 360
+fps: 12
+steps:
+  - hover: "h1"
+  - click: "#go"
+  - wait: 100
+`,
+      'utf8'
+    );
+    const staticResult = await runBroll(staticYaml);
+    assert.ok(staticResult.sizeBytes > 1000);
+
+    // 2. Managed server mode
+    const managedPort = 44719;
+    const serverScript = path.join(tmpDir, 'dev-server.mjs');
+    await fs.writeFile(
+      serverScript,
+      `
+import http from 'node:http';
+const s = http.createServer((_req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/html' });
+  res.end(${JSON.stringify(HTML)});
+});
+s.listen(${managedPort}, '127.0.0.1');
+`,
+      'utf8'
+    );
+
+    const managedYaml = path.join(tmpDir, 'managed.yaml');
+    await fs.writeFile(
+      managedYaml,
+      `
+server: "node dev-server.mjs"
+url: "http://127.0.0.1:${managedPort}"
+output: "./out/managed.gif"
+viewport:
+  width: 640
+  height: 360
+fps: 12
+steps:
+  - hover: "h1"
+  - wait: 100
+`,
+      'utf8'
+    );
+
+    const managedResult = await runBroll(managedYaml);
+    assert.ok(managedResult.sizeBytes > 1000);
+
+    // Verify managed server was stopped after runBroll completed
+    await assert.rejects(
+      () => fetch(`http://127.0.0.1:${managedPort}`),
+      /fetch failed|ECONNREFUSED/
+    );
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });

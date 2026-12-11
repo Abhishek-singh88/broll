@@ -1,12 +1,14 @@
 # broll
 
-Zero-config CLI tool that turns declarative YAML scripts into crisp, compressed `.gif` and `.mp4` product demos for GitHub READMEs, documentation, and social posts.
+Zero-config Node.js CLI tool that turns declarative YAML scripts into crisp, compressed `.gif` and `.mp4` product demos for GitHub READMEs, documentation, and social posts.
 
 ![broll demo](./assets/demo.gif)
 
 ## Features
 
 - **Zero-Config UX**: Run `npx broll-cli demo.yaml` with minimal setup—`playwright-core` and `ffmpeg-static` are bundled.
+- **Auto-Start Dev Servers & Static Sites**: Use `server: "npm run dev"` to start, wait for, record, and stop your app in one command—or `serve: "./dist"` for static sites.
+- **Smart `init` Detection**: `broll init` inspects `package.json` (Vite, Next.js, Astro, SvelteKit, CRA, Angular, etc.) and static folders (`dist/`, `build/`, `index.html`) to pre-configure your `demo.yaml`.
 - **100% Local Execution**: No external API keys or cloud services required.
 - **Studio Polish by Default**:
   - Hides browser chrome and injects a smooth gliding SVG pointer with expanding click ripples.
@@ -36,16 +38,16 @@ npx playwright-core install chromium ffmpeg
 
 ## Quick Start
 
-1. Generate a starter `demo.yaml`:
+1. Generate a project-aware `demo.yaml` inside your project folder:
 
 ```bash
-broll init
+npx broll-cli init
 ```
 
-2. Edit `demo.yaml` with your target URL and steps, then record:
+2. Review or customize the steps in `demo.yaml`, then record in a single command:
 
 ```bash
-broll demo.yaml
+npx broll-cli demo.yaml
 ```
 
 ## CLI Usage
@@ -60,6 +62,9 @@ broll init [-f <filename>]
 | Flag | Description |
 | --- | --- |
 | `-o, --out <path>` | Override output file path (`.gif` or `.mp4`) |
+| `-u, --url <url>` | Override target URL (or local HTML file path) |
+| `--serve <dir>` | Serve a static directory locally during recording |
+| `--server <cmd>` | Start and stop a dev server command during recording |
 | `--fps <number>` | Override frame rate |
 | `--width <number>` | Override output width (maintains aspect ratio) |
 | `--headed` | Launch visible Chromium window for debugging selectors |
@@ -68,7 +73,12 @@ broll init [-f <filename>]
 ## YAML Configuration Schema
 
 ```yaml
-# Target URL to record (supports localhost or live URLs)
+# Optional: automatically start your dev server, wait for `url`, and stop it when done
+server: "npm run dev"
+# Or serve a static build folder directly (cannot be combined with `server`):
+# serve: "./dist"
+
+# Target URL to record (supports localhost, live URLs, relative path with `serve`, or local ./index.html)
 url: "http://localhost:3000"
 
 # Output file path (.gif or .mp4). Overrides --out CLI flag if omitted.
@@ -116,11 +126,9 @@ steps:
 
 ## Running the Included Demo
 
-Serve the sample interactive showcase app and record `examples/demo.yaml`:
+`examples/demo.yaml` uses the built-in static server (`serve: "."`), so you can run it directly in one command:
 
 ```bash
-npx serve examples -p 4173
-# In another terminal:
 npx broll-cli examples/demo.yaml
 ```
 

@@ -134,8 +134,95 @@ function validateStep(step, index) {
   return { action, value };
 }
 
+function normalizeServerConfig(rawServer, baseDir, configPath) {
+  if (!rawServer) return null;
+
+  if (typeof rawServer === 'string') {
+    if (!rawServer.trim()) {
+      throw new Error(`Invalid "server" in ${configPath}: command cannot be empty.`);
+    }
+    return {
+      command: rawServer.trim(),
+      cwd: baseDir,
+      readyTimeout: 30000,
+      readyUrl: null,
+    };
+  }
+
+  if (typeof rawServer === 'object' && !Array.isArray(rawServer)) {
+    if (typeof rawServer.command !== 'string' || !rawServer.command.trim()) {
+      throw new Error(`Invalid "server" in ${configPath}: expected a non-empty "command" string.`);
+    }
+    const readyTimeout = rawServer.readyTimeout ?? 30000;
+    if (typeof readyTimeout !== 'number' || readyTimeout <= 0) {
+      throw new Error(`Invalid "server.readyTimeout" in ${configPath}: expected a positive number.`);
+    }
+    if (rawServer.readyUrl !== undefined && rawServer.readyUrl !== null) {
+      try {
+        new URL(rawServer.readyUrl);
+      } catch {
+        throw new Error(`Invalid "server.readyUrl" in ${configPath}: "${rawServer.readyUrl}" is not a valid URL.`);
+      }
+    }
+    return {
+      command: rawServer.command.trim(),
+      cwd: rawServer.cwd ? path.resolve(baseDir, rawServer.cwd) : baseDir,
+      readyTimeout,
+      readyUrl: rawServer.readyUrl ?? null,
+    };
+  }
+
+  throw new Error(`Invalid "server" in ${configPath}: expected a command string or { command, cwd?, readyTimeout? }.`);
+}
+
+function normalizeServeConfig(rawServe, baseDir, configPath) {
+  if (!rawServe) return null;
+
+  if (typeof rawServe === 'string') {
+    if (!rawServe.trim()) {
+      throw new Error(`Invalid "serve" in ${configPath}: directory cannot be empty.`);
+    }
+    return {
+      dir: path.resolve(baseDir, rawServe.trim()),
+      port: 0,
+      spa: true,
+    };
+  }
+
+  if (typeof rawServe === 'object' && !Array.isArray(rawServe)) {
+    if (typeof rawServe.dir !== 'string' || !rawServe.dir.trim()) {
+      throw new Error(`Invalid "serve" in ${configPath}: expected a non-empty "dir" string.`);
+    }
+    const port = rawServe.port ?? 0;
+    if (!Number.isInteger(port) || port < 0 || port > 65535) {
+      throw new Error(`Invalid "serve.port" in ${configPath}: expected an integer between 0 and 65535.`);
+    }
+    return {
+      dir: path.resolve(baseDir, rawServe.dir.trim()),
+      port,
+      spa: rawServe.spa ?? true,
+    };
+  }
+
+  throw new Error(`Invalid "serve" in ${configPath}: expected a directory string or { dir, port?, spa? }.`);
+}
+
+function isLocalFileReference(value) {
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(value)) {
+    return false;
+  }
+  return (
+    value.startsWith('./') ||
+    value.startsWith('../') ||
+    value.startsWith('/') ||
+    /\.html?$/i.test(value)
+  );
+}
+
 export async function parseConfig(configPath, overrides = {}) {
   const resolvedConfigPath = path.resolve(configPath);
+  const configDir = path.dirname(resolvedConfigPath);
+
   let rawContent;
   try {
     rawContent = await fs.readFile(resolvedConfigPath, 'utf8');
@@ -157,14 +244,61 @@ export async function parseConfig(configPath, overrides = {}) {
     throw new Error(`Invalid config in ${configPath}: expected a YAML mapping object.`);
   }
 
-  if (typeof parsed.url !== 'string' || !parsed.url.trim()) {
-    throw new Error(`Missing or invalid "url" field in ${configPath}.`);
+  const hasExplicitHttpUrlOverride =
+    typeof overrides.url === 'string' && /^https?:\/\//i.test(overrides.url.trim());
+
+  let server = null;
+  let serve = null;
+
+  if (overrides.server !== undefined) {
+    server = normalizeServerConfig(overrides.server, process.cwd(), configPath);
+  } else if (overrides.serve !== undefined) {
+    serve = normalizeServeConfig(overrides.serve, process.cwd(), configPath);
+  } else if (!hasExplicitHttpUrlOverride) {
+    server = normalizeServerConfig(parsed.server, configDir, configPath);
+    serve = normalizeServeConfig(parsed.serve, configDir, configPath);
   }
 
-  try {
-    new URL(parsed.url);
-  } catch {
-    throw new Error(`Invalid "url" in ${configPath}: "${parsed.url}" is not a valid URL.`);
+  if (server && serve) {
+    throw new Error(`Config in ${configPath} cannot specify both "server" and "serve". Choose one.`);
+  }
+
+  const rawUrl = overrides.url !== undefined ? overrides.url : parsed.url;
+  let resolvedUrl;
+
+  if (serve) {
+    if (rawUrl !== undefined && rawUrl !== null) {
+      if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+        throw new Error(`Invalid "url" field in ${configPath}.`);
+      }
+      resolvedUrl = rawUrl.trim();
+    } else {
+      resolvedUrl = '/';
+    }
+  } else {
+    if (typeof rawUrl !== 'string' || !rawUrl.trim()) {
+      throw new Error(`Missing or invalid "url" field in ${configPath}.`);
+    }
+
+    const trimmedUrl = rawUrl.trim();
+    const urlBaseDir = overrides.url !== undefined ? process.cwd() : configDir;
+
+    if (!server && isLocalFileReference(trimmedUrl)) {
+      const localTarget = path.resolve(urlBaseDir, trimmedUrl);
+      serve = {
+        dir: path.dirname(localTarget),
+        port: 0,
+        spa: false,
+      };
+      resolvedUrl = `/${path.basename(localTarget)}`;
+    } else {
+      try {
+        new URL(trimmedUrl);
+      } catch {
+        throw new Error(`Invalid "url" in ${configPath}: "${trimmedUrl}" is not a valid URL.`);
+      }
+      resolvedUrl = trimmedUrl;
+    }
   }
 
   if (!Array.isArray(parsed.steps)) {
@@ -212,8 +346,10 @@ export async function parseConfig(configPath, overrides = {}) {
 
   return {
     configPath: resolvedConfigPath,
-    url: parsed.url.trim(),
-    output: path.resolve(path.dirname(resolvedConfigPath), output),
+    url: resolvedUrl,
+    server,
+    serve,
+    output: path.resolve(configDir, output),
     outputDisplay: output,
     format: ext.slice(1),
     viewport,
