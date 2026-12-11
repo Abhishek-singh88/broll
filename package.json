@@ -1,6 +1,6 @@
 {
   "name": "broll-cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-config Node.js CLI tool that turns declarative YAML scripts into crisp, compressed .gif and .mp4 product demos",
   "type": "module",
   "bin": {
