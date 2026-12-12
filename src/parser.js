@@ -12,6 +12,9 @@ export const DEFAULTS = {
   cursor: true,
   trim_start: true,
   background: null,
+  frame: false,
+  zoom: false,
+  showKeys: true,
   timeout: 5000,
 };
 
@@ -131,7 +134,85 @@ function validateStep(step, index) {
       break;
   }
 
-  return { action, value };
+  let caption;
+  if (step.caption !== undefined) {
+    if (step.caption !== null && step.caption !== false && typeof step.caption !== 'string') {
+      throw new Error(`Step ${index + 1} (caption): expected a string, false, or null.`);
+    }
+    caption = step.caption;
+  }
+
+  let zoom;
+  if (step.zoom !== undefined) {
+    zoom = normalizeZoomValue(step.zoom, `Step ${index + 1} (zoom)`);
+  }
+
+  return { action, value, caption, zoom };
+}
+
+function normalizeZoomValue(rawZoom, label) {
+  if (rawZoom === undefined || rawZoom === false || rawZoom === null) {
+    return false;
+  }
+  if (rawZoom === true) {
+    return 1.35;
+  }
+  const num = Number(rawZoom);
+  if (!Number.isFinite(num) || num <= 1 || num > 4) {
+    throw new Error(`Invalid ${label}: expected true, false, or a zoom factor between 1.05 and 4.`);
+  }
+  return num;
+}
+
+function normalizeFrameConfig(rawFrame, configPath) {
+  if (rawFrame === undefined || rawFrame === false || rawFrame === null || rawFrame === 'none') {
+    return null;
+  }
+  if (rawFrame === true) {
+    return {
+      theme: 'aurora',
+      background: null,
+      padding: 48,
+      radius: 12,
+      titlebar: true,
+      urlBar: false,
+      shadow: true,
+    };
+  }
+  if (typeof rawFrame === 'string') {
+    if (!rawFrame.trim()) {
+      throw new Error(`Invalid "frame" in ${configPath}: theme name cannot be empty.`);
+    }
+    return {
+      theme: rawFrame.trim(),
+      background: null,
+      padding: 48,
+      radius: 12,
+      titlebar: true,
+      urlBar: false,
+      shadow: true,
+    };
+  }
+  if (typeof rawFrame === 'object' && !Array.isArray(rawFrame)) {
+    const padding = rawFrame.padding ?? 48;
+    const radius = rawFrame.radius ?? 12;
+    if (!Number.isInteger(padding) || padding < 0 || padding > 240) {
+      throw new Error(`Invalid "frame.padding" in ${configPath}: expected an integer between 0 and 240.`);
+    }
+    if (!Number.isInteger(radius) || radius < 0 || radius > 48) {
+      throw new Error(`Invalid "frame.radius" in ${configPath}: expected an integer between 0 and 48.`);
+    }
+    return {
+      theme: rawFrame.theme || 'aurora',
+      background: rawFrame.background ?? null,
+      padding,
+      radius,
+      titlebar: rawFrame.titlebar ?? true,
+      urlBar: rawFrame.urlBar ?? false,
+      shadow: rawFrame.shadow ?? true,
+    };
+  }
+  throw new Error(`Invalid "frame" in ${configPath}: expected boolean, theme name, or frame object.`);
 }
 
 function normalizeServerConfig(rawServer, baseDir, configPath) {
@@ -343,6 +424,11 @@ export async function parseConfig(configPath, overrides = {}) {
   const cursor = overrides.cursor !== undefined ? overrides.cursor : (parsed.cursor ?? DEFAULTS.cursor);
   const trimStart = parsed.trim_start ?? DEFAULTS.trim_start;
   const timeout = parsed.timeout ?? DEFAULTS.timeout;
+  const rawFrame = overrides.frame !== undefined ? overrides.frame : (parsed.frame ?? DEFAULTS.frame);
+  const frame = normalizeFrameConfig(rawFrame, configPath);
+  const rawZoom = overrides.zoom !== undefined ? overrides.zoom : (parsed.zoom ?? DEFAULTS.zoom);
+  const zoom = normalizeZoomValue(rawZoom, '"zoom"');
+  const showKeys = parsed.showKeys ?? parsed.show_keys ?? DEFAULTS.showKeys;
 
   return {
     configPath: resolvedConfigPath,
@@ -358,6 +444,9 @@ export async function parseConfig(configPath, overrides = {}) {
     cursor: Boolean(cursor),
     trim_start: Boolean(trimStart),
     background: parsed.background ?? DEFAULTS.background,
+    frame,
+    zoom,
+    showKeys: Boolean(showKeys),
     timeout,
     headed: Boolean(overrides.headed),
     steps,
