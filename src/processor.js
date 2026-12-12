@@ -59,17 +59,79 @@ function buildBackgroundFilter(background) {
   return null;
 }
 
+function makeEven(n) {
+  const rounded = Math.round(n);
+  return rounded % 2 === 0 ? rounded : Math.max(2, rounded - 1);
+}
+
+function buildZoomFilters(zoomEvents, outW, outH, viewport) {
+  if (!zoomEvents || zoomEvents.length === 0) {
+    return [];
+  }
+
+  const vpW = viewport?.width || outW;
+  const vpH = viewport?.height || outH;
+  const ramp = 0.35;
+
+  const envTerms = zoomEvents.map((evt) => {
+    const s = evt.startSec.toFixed(3);
+    const e = evt.endSec.toFixed(3);
+    const amp = (evt.factor - 1).toFixed(3);
+    return `if(between(t,${s},${e}),${amp}*sin(PI/2*min(clip((t-${s})/${ramp},0,1),clip((${e}-t)/${ramp},0,1))),0)`;
+  });
+
+  const zoomExpr = `1+${envTerms.join('+')}`;
+
+  let cxExpr = String(Math.round(outW / 2));
+  let cyExpr = String(Math.round(outH / 2));
+  for (let i = zoomEvents.length - 1; i >= 0; i--) {
+    const evt = zoomEvents[i];
+    const s = evt.startSec.toFixed(3);
+    const e = evt.endSec.toFixed(3);
+    const fx = Math.round((evt.x / vpW) * outW);
+    const fy = Math.round((evt.y / vpH) * outH);
+    cxExpr = `if(between(t,${s},${e}),${fx},${cxExpr})`;
+    cyExpr = `if(between(t,${s},${e}),${fy},${cyExpr})`;
+  }
+
+  return [
+    `scale=w='trunc(${outW}*(${zoomExpr})/2)*2':h='trunc(${outH}*(${zoomExpr})/2)*2':eval=frame:flags=lanczos`,
+    `crop=${outW}:${outH}:'clip((${cxExpr})*iw/${outW}-${outW}/2,0,iw-${outW})':'clip((${cyExpr})*ih/${outH}-${outH}/2,0,ih-${outH})'`,
+  ];
+}
+
 export async function processVideo({
   rawVideoPath,
   outputPath,
   format,
   fps,
   width,
+  viewport = null,
   trimOffsetSeconds = 0,
   background = null,
+  zoomEvents = [],
+  frameAssets = null,
 }) {
   const ffmpegBin = await resolveFfmpegBinary();
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
+
+  const outW = format === 'mp4' || frameAssets ? makeEven(width) : width;
+  const outH = frameAssets
+    ? frameAssets.videoHeight
+    : viewport
+      ? makeEven(outW * (viewport.height / viewport.width))
+      : null;
+
+  const baseFilters = [`fps=${fps}`];
+  if (outH) {
+    baseFilters.push(`scale=${outW}:${outH}:flags=lanczos`);
+  } else {
+    baseFilters.push(`scale=${outW}:-2:flags=lanczos`);
+  }
+
+  if (zoomEvents.length > 0 && outH) {
+    baseFilters.push(...buildZoomFilters(zoomEvents, outW, outH, viewport));
+  }
 
   const args = ['-y'];
   if (trimOffsetSeconds > 0.05) {
@@ -77,41 +139,66 @@ export async function processVideo({
   }
   args.push('-i', rawVideoPath);
 
-  const padFilter = buildBackgroundFilter(background);
+  if (frameAssets) {
+    args.push('-framerate', String(fps), '-loop', '1', '-i', frameAssets.backdropPath);
+    args.push('-i', frameAssets.maskPath);
 
-  if (format === 'gif') {
-    const filters = [`fps=${fps}`, `scale=${width}:-1:flags=lanczos`];
-    if (padFilter) {
-      filters.push(padFilter);
-    }
-    const chain = filters.join(',');
-    const vf = `${chain},split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`;
+    const composePrefix = `[0:v]${baseFilters.join(',')},format=yuva420p[vid];[2:v]format=gray[mask];[vid][mask]alphamerge[rounded];[1:v][rounded]overlay=${frameAssets.videoX}:${frameAssets.videoY}:shortest=1`;
 
-    args.push('-vf', vf, outputPath);
-  } else if (format === 'mp4') {
-    // Ensure even dimensions for libx264 + yuv420p
-    const evenWidth = width % 2 === 0 ? width : Math.max(2, width - 1);
-    const filters = [`fps=${fps}`, `scale=${evenWidth}:-2:flags=lanczos`];
-    if (padFilter) {
-      filters.push(padFilter);
+    if (format === 'gif') {
+      const fc = `${composePrefix},split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`;
+      args.push('-filter_complex', fc, outputPath);
+    } else if (format === 'mp4') {
+      const fc = `${composePrefix}[out]`;
+      args.push(
+        '-filter_complex',
+        fc,
+        '-map',
+        '[out]',
+        '-c:v',
+        'libx264',
+        '-pix_fmt',
+        'yuv420p',
+        '-crf',
+        '20',
+        '-preset',
+        'slow',
+        '-movflags',
+        '+faststart',
+        outputPath
+      );
+    } else {
+      throw new Error(`Unsupported output format: ${format}`);
     }
-    args.push(
-      '-vf',
-      filters.join(','),
-      '-c:v',
-      'libx264',
-      '-pix_fmt',
-      'yuv420p',
-      '-crf',
-      '20',
-      '-preset',
-      'slow',
-      '-movflags',
-      '+faststart',
-      outputPath
-    );
   } else {
-    throw new Error(`Unsupported output format: ${format}`);
+    const padFilter = buildBackgroundFilter(background);
+    if (padFilter) {
+      baseFilters.push(padFilter);
+    }
+
+    if (format === 'gif') {
+      const chain = baseFilters.join(',');
+      const vf = `${chain},split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`;
+      args.push('-vf', vf, outputPath);
+    } else if (format === 'mp4') {
+      args.push(
+        '-vf',
+        baseFilters.join(','),
+        '-c:v',
+        'libx264',
+        '-pix_fmt',
+        'yuv420p',
+        '-crf',
+        '20',
+        '-preset',
+        'slow',
+        '-movflags',
+        '+faststart',
+        outputPath
+      );
+    } else {
+      throw new Error(`Unsupported output format: ${format}`);
+    }
   }
 
   await runFfmpeg(ffmpegBin, args);

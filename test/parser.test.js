@@ -163,3 +163,38 @@ steps:
     }
   );
 });
+
+test('parseConfig supports frame themes, zoom, showKeys, and step captions', async () => {
+  await withTempYaml(
+    `
+url: "https://example.com"
+frame: "sunset"
+zoom: true
+showKeys: false
+steps:
+  - click: "a"
+    caption: "Open link"
+    zoom: 1.5
+`,
+    async (filePath) => {
+      const config = await parseConfig(filePath);
+      assert.deepEqual(config.frame, {
+        theme: 'sunset',
+        background: null,
+        padding: 48,
+        radius: 12,
+        titlebar: true,
+        urlBar: false,
+        shadow: true,
+      });
+      assert.equal(config.zoom, 1.35);
+      assert.equal(config.showKeys, false);
+      assert.equal(config.steps[0].caption, 'Open link');
+      assert.equal(config.steps[0].zoom, 1.5);
+
+      const noFrame = await parseConfig(filePath, { frame: 'none', zoom: 1.6 });
+      assert.equal(noFrame.frame, null);
+      assert.equal(noFrame.zoom, 1.6);
+    }
+  );
+});

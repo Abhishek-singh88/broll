@@ -146,8 +146,20 @@ viewport:
   width: 640
   height: 360
 fps: 12
+frame:
+  theme: "aurora"
+  padding: 24
+  urlBar: true
+zoom: 1.3
+showKeys: true
 steps:
   - hover: "h1"
+    caption: "Hover heading"
+  - click: "input[name='q']"
+  - type:
+      text: "hi"
+      delay: 20
+  - press: "Enter"
   - click: "#go"
   - wait: 100
 `,
@@ -155,6 +167,11 @@ steps:
     );
     const staticResult = await runBroll(staticYaml);
     assert.ok(staticResult.sizeBytes > 1000);
+
+    const staticMp4 = await runBroll(staticYaml, {
+      out: path.join(tmpDir, 'out/static.mp4'),
+    });
+    assert.ok(staticMp4.sizeBytes > 1000);
 
     // 2. Managed server mode
     const managedPort = 44719;

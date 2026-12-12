@@ -27,7 +27,13 @@ export async function runBroll(configPath, overrides = {}, hooks = {}) {
     }
 
     if (onStep) onStep('record', `Recording ${recordingConfig.url}...`);
-    const { rawVideoPath, tempDir, trimOffsetSeconds } = await recordDemo(recordingConfig, {
+    const {
+      rawVideoPath,
+      tempDir,
+      trimOffsetSeconds,
+      zoomEvents,
+      frameAssets,
+    } = await recordDemo(recordingConfig, {
       onProgress: (msg) => {
         if (onStep) onStep('record', msg);
       },
@@ -41,8 +47,11 @@ export async function runBroll(configPath, overrides = {}, hooks = {}) {
         format: recordingConfig.format,
         fps: recordingConfig.fps,
         width: recordingConfig.outputWidth,
+        viewport: recordingConfig.viewport,
         trimOffsetSeconds,
         background: recordingConfig.background,
+        zoomEvents,
+        frameAssets,
       });
 
       return {

@@ -5,30 +5,38 @@ url: "/showcase.html"
 # Output file path (.gif or .mp4). Overrides --out CLI flag if omitted.
 output: "../assets/demo.gif"
 
-# Recording settings
+# Studio recording settings
 viewport:
   width: 1280
   height: 720
 fps: 15
 cursor: true
 trim_start: true
-background: null
+frame:
+  theme: "aurora"
+  urlBar: true
+zoom: 1.3
+showKeys: true
 
 # Sequential actions executed after initial page load
 steps:
   - wait: 500
+    caption: "Smooth gliding cursor & studio window frame"
   - hover: "nav a.docs"
   - wait: 350
   - click: "input[name='search']"
+    caption: "Auto-zooms into search & types naturally"
   - type:
       selector: "input[name='search']"
       text: "gif palettegen"
       delay: 55
   - press: "Enter"
-  - wait: 800
+  - wait: 850
   - scroll:
       y: 360
       duration: 500
+    caption: "Scroll & click with ripple feedback"
   - wait: 300
   - click: "button:has-text('Copy Snippet')"
+    zoom: 1.35
   - wait: 1000
