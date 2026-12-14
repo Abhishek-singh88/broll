@@ -11,7 +11,8 @@
   "files": [
     "bin",
     "src",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "node --test test/*.test.js"
@@ -26,7 +27,16 @@
     "screencast",
     "documentation"
   ],
+  "author": "Abhishek Singh",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Abhishek-singh88/broll.git"
+  },
+  "homepage": "https://github.com/Abhishek-singh88/broll#readme",
+  "bugs": {
+    "url": "https://github.com/Abhishek-singh88/broll/issues"
+  },
   "engines": {
     "node": ">=18.0.0"
   },
