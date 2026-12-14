@@ -3,12 +3,39 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import ffmpegStatic from 'ffmpeg-static';
 
-async function resolveFfmpegBinary() {
-  if (ffmpegStatic) {
+function verifyExecutableRuns(binary) {
+  return new Promise((resolve) => {
+    const child = spawn(binary, ['-version'], { stdio: 'ignore' });
+    child.on('error', () => resolve(false));
+    child.on('close', (code) => resolve(code === 0));
+  });
+}
+
+export async function resolveFfmpegBinary(candidate = ffmpegStatic) {
+  if (candidate) {
     try {
-      await fs.access(ffmpegStatic);
-      return ffmpegStatic;
-    } catch {
+      await fs.access(candidate, fs.constants.F_OK);
+      try {
+        await fs.access(candidate, fs.constants.X_OK);
+      } catch {
+        if (process.platform !== 'win32') {
+          await fs.chmod(candidate, 0o755).catch(() => {});
+        }
+      }
+      if (await verifyExecutableRuns(candidate)) {
+        return candidate;
+      }
+      // Fall back to system ffmpeg if candidate is corrupt/truncated; otherwise surface a clear error
+      if (await verifyExecutableRuns('ffmpeg')) {
+        return 'ffmpeg';
+      }
+      throw new Error(
+        `Bundled ffmpeg binary is incomplete or corrupted at ${candidate}.\nClear your npx/ffmpeg cache (e.g. "rm -rf ~/.npm/_npx ~/.cache/ffmpeg-static-nodejs") and try again, or install system ffmpeg.`
+      );
+    } catch (err) {
+      if (err.message.includes('Bundled ffmpeg binary is incomplete')) {
+        throw err;
+      }
       // Fall back to system ffmpeg
     }
   }
@@ -36,12 +63,13 @@ function runFfmpeg(binary, args) {
       }
     });
 
-    child.on('close', (code) => {
+    child.on('close', (code, signal) => {
       if (code === 0) {
         resolve();
       } else {
         const tail = stderr.trim().split('\n').slice(-8).join('\n');
-        reject(new Error(`FFmpeg exited with code ${code}:\n${tail}`));
+        const reason = code !== null ? `code ${code}` : `signal ${signal || 'unknown'}`;
+        reject(new Error(`FFmpeg exited with ${reason}${tail ? `:\n${tail}` : ''}`));
       }
     });
   });
